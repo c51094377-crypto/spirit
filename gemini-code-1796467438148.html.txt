@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Military Spirit Box Simulator</title>
+    <style>
+        :root {
+            --bg-color: #121417;
+            --panel-color: #1a1e24;
+            --metal-dark: #2a303c;
+            --metal-light: #485263;
+            --accent-orange: #ff5500;
+            --accent-green: #00ff66;
+            --lcd-bg: #050806;
+            --lcd-border: #223322;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #d0d5dd;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .radio-cabinet {
+            background: linear-gradient(135deg, var(--panel-color), #0e1116);
+            border: 4px solid #2d3748;
+            border-radius: 12px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.8), inset 0 2px 5px rgba(255,255,255,0.05);
+            width: 100%;
+            max-width: 650px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* ヘッダー・銘板 */
+        .nameplate {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px dashed #333d4f;
+            padding-bottom: 8px;
+        }
+
+        .radio-title {
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            color: #8a99ad;
+        }
+
+        .status-led {
+            width: 10px;
+            height: 10px;
+            background-color: #441100;
+            border-radius: 50%;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        .status-led.active {
+            background-color: var(--accent-orange);
+            box-shadow: 0 0 8px var(--accent-orange), inset 0 1px 2px rgba(255,255,255,0.6);
+        }
+
+        /* 画面セクション (オシロスコープ + 周波数表示) */
+        .display-unit {
+            background-color: var(--lcd-bg);
+            border: 3px solid var(--lcd-border);
+            border-radius: 6px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.9);
+            position: relative;
+        }
+
+        .lcd-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #336633;
+            letter-spacing: 1px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 90px;
+            background-color: #020403;
+            border-radius: 4px;
+            display: block;
+        }
+
+        .freq-display-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        .freq-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: var(--accent-orange);
+            text-shadow: 0 0 10px rgba(255,85,0,0.5);
+            letter-spacing: 2px;
+        }
+
+        .freq-unit {
+            font-size: 14px;
+            color: #aa4400;
+        }
+
+        /* コントロールグリッド */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            background: rgba(0,0,0,0.2);
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #232b38;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .control-label {
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: #7a8b9e;
+            text-align: center;
+        }
+
+        /* ダイヤル金庫風ダイヤル (SVGベース) */
+        .vault-dial-container {
+            width: 70px;
+            height: 70px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .vault-dial-container svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(0deg);
+            transition: transform 0.05s linear;
+        }
+
+        /* ボタングループ */
+        .button-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .military-btn {
+            background: linear-gradient(to bottom, #3a4454, #222831);
+            border: 1px solid #4e5d73;
+            border-bottom: 3px solid #11151c;
+            border-radius: 4px;
+            color: #c0cbdc;
+            padding: 12px 6px;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .military-btn:active {
+            transform: translateY(2px);
+            border-bottom-width: 1px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+
+        .military-btn.active {
+            background: linear-gradient(to bottom, #d9480f, #a83205);
+            color: #fff;
+            border-color: #ff6622;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.4), 0 0 8px rgba(255,85,0,0.6);
+        }
+
+        /* データ保存・読み込みエリア */
+        .io-panel {
+            display: flex;
+            gap: 10px;
+            border-top: 1px solid #232b38;
+            padding-top: 10px;
+        }
+
+        .io-btn {
+            flex: 1;
+            background: #191f28;
+            border: 1px solid #333d4f;
+            color: #8a99ad;
+            padding: 6px;
+            font-size: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .io-btn:hover {
+            background: #232b38;
+            color: #fff;
+        }
+
+        .disclaimer {
+            font-size: 9px;
+            color: #556275;
+            text-align: center;
+            line-height: 1.3;
+        }
+
+        /* モバイル対応 */
+        @media (max-width: 600px) {
+            .radio-cabinet {
+                padding: 10px;
+                border: none;
+                border-radius: 0;
+                height: 100vh;
+                max-width: 100%;
+                justify-content: space-between;
+            }
+            .controls-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="radio-cabinet">
+        <!-- 銘板 -->
+        <div class="nameplate">
+            <div class="radio-title">SPIRIT BOX MODEL-74 (SIMULATOR)</div>
+            <div class="status-led" id="statusLed"></div>
+        </div>
+
+        <!-- 画面セクション (オシロスコープ + 周波数) -->
+        <div class="display-unit">
+            <div class="lcd-header">
+                <span id="lcdBandMode">FM BAND [SCAN]</span>
+                <span id="lcdStatus">STANDBY</span>
+            </div>
+            <!-- オシロスコープ波形表示 -->
+            <canvas id="oscilloscope" width="400" height="90"></canvas>
+            <div class="freq-display-row">
+                <div class="freq-value" id="freqDisplay">87.5</div>
+                <div class="freq-unit" id="freqUnit">MHz</div>
+            </div>
+        </div>
+
+        <!-- コントロールダイヤル (金庫風ダイヤル採用) -->
+        <div class="controls-grid">
+            <!-- チューニングダイヤル -->
+            <div class="control-group">
+                <div class="control-label">TUNING</div>
+                <div class="vault-dial-container" id="dialTuning">
+                    <svg viewBox="0 0 100 100">
+                        <!-- 金庫風多重リング・目盛り・ノブデザイン -->
+                        <circle cx="50" cy="50" r="46" fill="#1b2028" stroke="#485263" stroke-width="4"/>
+                        <circle cx="50" cy="50" r="38" fill="#28303c" stroke="#12151a" stroke-width="2"/>
+                        <!-- 目盛り線 -->
+                        <g stroke="#6e7d96" stroke-width="1.5" opacity="0.8">
+                            <line x1="50" y1="4" x2="50" y2="10"/>
+                            <line x1="50" y1="90" x2="50" y2="96"/>
+                            <line x1="4" y1="50" x2="10" y2="50"/>
+                            <line x1="90" y1="50" x2="96" y2="50"/>
+                            <line x1="17" y1="17" x2="22" y2="22"/>
+                            <line x1="83" y1="17" x2="78" y2="22"/>
+                            <line x1="17" y1="83" x2="22" y2="78"/>
+                            <line x1="83" y1="83" x2="78" y2="78"/>
+                        </g>
+                        <circle cx="50" cy="50" r="28" fill="#1f2630" stroke="#333d4f" stroke-width="2"/>
+                        <!-- ダイヤル回転指標バー -->
+                        <line id="needleTuning" x1="50" y1="50" x2="50" y2="24" stroke="#ff5500" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="50" cy="50" r="6" fill="#12151a" stroke="#485263" stroke-width="1"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- スキャン速度ダイヤル -->
+            <div class="control-group">
+                <div class="control-label">SPEED</div>
+                <div class="vault-dial-container" id="dialSpeed">
+                    <svg viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="46" fill="#1b2028" stroke="#485263" stroke-width="4"/>
+                        <circle cx="50" cy="50" r="38" fill="#28303c" stroke="#12151a" stroke-width="2"/>
+                        <circle cx="50" cy="50" r="28" fill="#1f2630" stroke="#333d4f" stroke-width="2"/>
+                        <line id="needleSpeed" x1="50" y1="50" x2="50" y2="24" stroke="#00ff66" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="50" cy="50" r="6" fill="#12151a" stroke="#485263" stroke-width="1"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- ノイズ調整ダイヤル -->
+            <div class="control-group">
+                <div class="control-label">NOISE</div>
+                <div class="vault-dial-container" id="dialNoise">
+                    <svg viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="46" fill="#1b2028" stroke="#485263" stroke-width="4"/>
+                        <circle cx="50" cy="50" r="38" fill="#28303c" stroke="#12151a" stroke-width="2"/>
+                        <circle cx="50" cy="50" r="28" fill="#1f2630" stroke="#333d4f" stroke-width="2"/>
+                        <line id="needleNoise" x1="50" y1="50" x2="50" y2="24" stroke="#a0afc0" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="50" cy="50" r="6" fill="#12151a" stroke="#485263" stroke-width="1"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 音量調整ダイヤル -->
+            <div class="control-group">
+                <div class="control-label">VOLUME</div>
+                <div class="vault-dial-container" id="dialVolume">
+                    <svg viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="46" fill="#1b2028" stroke="#485263" stroke-width="4"/>
+                        <circle cx="50" cy="50" r="38" fill="#28303c" stroke="#12151a" stroke-width="2"/>
+                        <circle cx="50" cy="50" r="28" fill="#1f2630" stroke="#333d4f" stroke-width="2"/>
+                        <line id="needleVolume" x1="50" y1="50" x2="50" y2="24" stroke="#d0d5dd" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="50" cy="50" r="6" fill="#12151a" stroke="#485263" stroke-width="1"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作ボタンパネル -->
+        <div class="button-panel">
+            <button class="military-btn" id="btnBand">FM/AM</button>
+            <button class="military-btn" id="btnScan">SCAN</button>
+            <button class="military-btn" id="btnReverse">REV</button>
+            <button class="military-btn" id="btnStop">STOP</button>
+        </div>
+
+        <!-- 設定バックアップ (JSON I/O) -->
+        <div class="io-panel">
+            <button class="io-btn" id="btnExport">CONFIG EXPORT</button>
+            <button class="io-btn" id="btnImport">CONFIG IMPORT</button>
+            <input type="file" id="importFile" style="display: none;" accept=".json">
+        </div>
+
+        <div class="disclaimer">
+            ※本機は合成音声およびノイズジェネレーターによる霊現象シミュレーション機器です。<br>実在の電波受信・超常現象を保証するものではありません。
+        </div>
+    </div>
+
+    <script>
+        // --- アプリケーション状態 ---
+        const state = {
+            band: 'FM', // 'FM' or 'AM'
+            freq: 87.5,
+            minFM: 76.0, maxFM: 108.0,
+            minAM: 522, maxAM: 1629,
+            speed: 50,  // 0 ~ 100 (スキャン速度)
+            noise: 70,  // 0 ~ 100
+            volume: 80, // 0 ~ 100
+            isScanning: false,
+            direction: 1, // 1: 上昇, -1: 下降
+            running: false
+        };
+
+        // --- Web Audio API エンジン ---
+        let audioCtx = null;
+        let masterGain = null;
+        let noiseNode = null;
+        let noiseGain = null;
+        let analyser = null;
+        let scanTimer = null;
+        let formantTimer = null;
+        let canvasCtx, canvasEl;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = state.volume / 100;
+
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 512;
+
+            // ホワイトノイズ生成
+            const bufferSize = audioCtx.sampleRate * 2;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = Math.random() * 2 - 1;
+            }
+
+            noiseNode = audioCtx.createBufferSource();
+            noiseNode.buffer = noiseBuffer;
+            noiseNode.loop = true;
+
+            noiseGain = audioCtx.createGain();
+            noiseGain.gain.value = (state.noise / 100) * 0.15;
+
+            // フィルターを通すことでラジオの質感を出す
+            const bandpass = audioCtx.createBiquadFilter();
+            bandpass.type = 'bandpass';
+            bandpass.frequency.value = 1500;
+            bandpass.Q.value = 0.8;
+
+            noiseNode.connect(bandpass);
+            bandpass.connect(noiseGain);
+            noiseGain.connect(masterGain);
+            masterGain.connect(analyser);
+            analyser.connect(audioCtx.destination);
+
+            noiseNode.start(0);
+            state.running = true;
+            document.getElementById('statusLed').classList.add('active');
+            document.getElementById('lcdStatus').textContent = 'ACTIVE';
+
+            startAudioLoop();
+            drawOscilloscope();
+        }
+
+        // --- 音声断片（フォルマントノイズ）のランダム生成シミュレーション ---
+        function playVoiceFragment() {
+            if (!audioCtx || !state.running) return;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            // 日本語・英語の母音フォルマント周波数帯をランダム選択
+            const formants = [300, 500, 700, 1000, 1500, 2200, 2800];
+            const targetFreq = formants[Math.floor(Math.random() * formants.length)] + (Math.random() * 200 - 100);
+
+            osc.type = Math.random() > 0.5 ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(targetFreq, audioCtx.currentTime);
+
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(targetFreq, audioCtx.currentTime);
+            filter.Q.value = 3.0;
+
+            const fragmentDuration = 0.08 + Math.random() * 0.25;
+            const now = audioCtx.currentTime;
+
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.08 * (state.volume / 100), now + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + fragmentDuration);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(masterGain);
+
+            osc.start(now);
+            osc.stop(now + fragmentDuration);
+        }
+
+        function startAudioLoop() {
+            if (formantTimer) clearInterval(formantTimer);
+            const interval = Math.max(150, 800 - (state.speed * 6));
+            formantTimer = setInterval(() => {
+                if (state.isScanning && state.running) {
+                    playVoiceFragment();
+                }
+            }, interval);
+        }
+
+        // --- オシロスコープ描画ループ ---
+        function drawOscilloscope() {
+            canvasEl = document.getElementById('oscilloscope');
+            canvasCtx = canvasEl.getContext('2d');
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function render() {
+                requestAnimationFrame(render);
+                if (!analyser) return;
+
+                analyser.getByteTimeDomainData(dataArray);
+
+                canvasCtx.fillStyle = '#020403';
+                canvasCtx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+
+                // グリーン系オシロスコープ線
+                canvasCtx.lineWidth = 2;
+                canvasCtx.strokeStyle = state.isScanning ? '#00ff66' : '#007733';
+                canvasCtx.shadowBlur = 6;
+                canvasCtx.shadowColor = '#00ff66';
+
+                canvasCtx.beginPath();
+                const sliceWidth = canvasEl.width / bufferLength;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const v = dataArray[i] / 128.0;
+                    const y = (v * canvasEl.height / 2) + (Math.random() * (state.isScanning ? 3 : 0)); // スキャン中はノイズジッター追加
+
+                    if (i === 0) {
+                        canvasCtx.moveTo(x, y);
+                    } else {
+                        canvasCtx.lineTo(x, y);
+                    }
+                    x += sliceWidth;
+                }
+
+                canvasCtx.lineTo(canvasEl.width, canvasEl.height / 2);
+                canvasCtx.stroke();
+                canvasCtx.shadowBlur = 0; // シャドウリセット
+            }
+            render();
+        }
+
+        // --- 周波数スキャン処理 ---
+        function updateFrequencyDisplay() {
+            const displayEl = document.getElementById('freqDisplay');
+            const unitEl = document.getElementById('freqUnit');
+            displayEl.textContent = state.band === 'FM' ? state.freq.toFixed(1) : Math.round(state.freq);
+            unitEl.textContent = state.band === 'FM' ? 'MHz' : 'kHz';
+        }
+
+        function startScanningEngine() {
+            if (scanTimer) clearInterval(scanTimer);
+            scanTimer = setInterval(() => {
+                if (!state.isScanning) return;
+
+                const min = state.band === 'FM' ? state.minFM : state.minAM;
+                const max = state.band === 'FM' ? state.maxFM : state.maxAM;
+                const step = state.band === 'FM' ? (0.1 * state.direction * (state.speed / 30)) : (9 * state.direction * (state.speed / 30));
+
+                state.freq += step;
+                if (state.freq > max) state.freq = min;
+                if (state.freq < min) state.freq = max;
+
+                updateFrequencyDisplay();
+                updateDialVisuals('dialTuning', getFreqAngle());
+            }, 50);
+        }
+
+        function getFreqAngle() {
+            const min = state.band === 'FM' ? state.minFM : state.minAM;
+            const max = state.band === 'FM' ? state.maxFM : state.maxAM;
+            const ratio = (state.freq - min) / (max - min);
+            return ratio * 270 - 135; // -135度〜+135度
+        }
+
+        // --- ダイヤル操作（金庫風ドラッグ / タッチ操作対応） ---
+        function setupVaultDial(containerId, needleId, getValue, setValue, onUpdate) {
+            const container = document.getElementById(containerId);
+            const needle = document.getElementById(needleId);
+            let isDragging = false;
+            let startAngle = 0;
+            let currentVal = getValue();
+
+            function updateAngleFromValue(val) {
+                const min = 0, max = 100;
+                const angle = ((val - min) / (max - min)) * 270 - 135;
+                needle.parentElement.style.transform = `rotate(${angle}deg)`;
+            }
+
+            updateAngleFromValue(currentVal);
+
+            function handleMove(clientX, clientY) {
+                const rect = container.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                let rad = Math.atan2(clientY - cy, clientX - cx);
+                let deg = rad * (180 / Math.PI) + 90;
+                if (deg < 0) deg += 360;
+
+                // 270度範囲制限 (-135° ~ +135° 対応)
+                if (deg > 135 && deg < 225) {
+                    deg = deg > 180 ? 135 : 225;
+                }
+                
+                let normalizedDeg = deg > 225 ? deg - 360 : deg;
+                let valRatio = (normalizedDeg + 135) / 270;
+                valRatio = Math.max(0, Math.min(1, valRatio));
+
+                const newVal = Math.round(valRatio * 100);
+                setValue(newVal);
+                updateAngleFromValue(newVal);
+                if (onUpdate) onUpdate(newVal);
+            }
+
+            container.addEventListener('mousedown', (e) => { isDragging = true; });
+            window.addEventListener('mousemove', (e) => { if (isDragging) handleMove(e.clientX, e.clientY); });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            container.addEventListener('touchstart', (e) => { isDragging = true; e.preventDefault(); }, {passive: false});
+            window.addEventListener('touchmove', (e) => {
+                if (isDragging && e.touches.length > 0) {
+                    handleMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, {passive: false});
+            window.addEventListener('touchend', () => { isDragging = false; });
+        }
+
+        // --- 初期化とイベント紐付け ---
+        window.addEventListener('DOMContentLoaded', () => {
+            // ユーザーインタラクションでAudioContext起動
+            document.body.addEventListener('click', () => {
+                if (!audioCtx) initAudio();
+            }, { once: true });
+
+            updateFrequencyDisplay();
+
+            // 各ダイヤルの設定
+            setupVaultDial('dialTuning', 'needleTuning', 
+                () => {
+                    const min = state.band === 'FM' ? state.minFM : state.minAM;
+                    const max = state.band === 'FM' ? state.maxFM : state.maxAM;
+                    return ((state.freq - min) / (max - min)) * 100;
+                },
+                (val) => {
+                    const min = state.band === 'FM' ? state.minFM : state.minAM;
+                    const max = state.band === 'FM' ? state.maxFM : state.maxAM;
+                    state.freq = min + (val / 100) * (max - min);
+                    updateFrequencyDisplay();
+                }
+            );
+
+            setupVaultDial('dialSpeed', 'needleSpeed', () => state.speed, (v) => { state.speed = v; startAudioLoop(); });
+            setupVaultDial('dialNoise', 'needleNoise', () => state.noise, (v) => {
+                state.noise = v;
+                if (noiseGain) noiseGain.gain.value = (v / 100) * 0.15;
+            });
+            setupVaultDial('dialVolume', 'needleVolume', () => state.volume, (v) => {
+                state.volume = v;
+                if (masterGain) masterGain.gain.value = v / 100;
+            });
+
+            // ボタン操作
+            const btnScan = document.getElementById('btnScan');
+            const btnBand = document.getElementById('btnBand');
+            const btnReverse = document.getElementById('btnReverse');
+            const btnStop = document.getElementById('btnStop');
+
+            btnScan.addEventListener('click', () => {
+                if (!audioCtx) initAudio();
+                state.isScanning = !state.isScanning;
+                if (state.isScanning) {
+                    btnScan.classList.add('active');
+                    document.getElementById('lcdStatus').textContent = 'SCANNING';
+                    startScanningEngine();
+                } else {
+                    btnScan.classList.remove('active');
+                    document.getElementById('lcdStatus').textContent = 'HOLD';
+                }
+            });
+
+            btnBand.addEventListener('click', () => {
+                if (!audioCtx) initAudio();
+                state.band = state.band === 'FM' ? 'AM' : 'FM';
+                state.freq = state.band === 'FM' ? 87.5 : 810;
+                document.getElementById('lcdBandMode').textContent = `${state.band} BAND [${state.isScanning ? 'SCAN' : 'HOLD'}]`;
+                updateFrequencyDisplay();
+            });
+
+            btnReverse.addEventListener('click', () => {
+                state.direction *= -1;
+                btnReverse.classList.toggle('active', state.direction === -1);
+            });
+
+            btnStop.addEventListener('click', () => {
+                state.isScanning = false;
+                btnScan.classList.remove('active');
+                document.getElementById('lcdStatus').textContent = 'STOPPED';
+            });
+
+            // JSONデータ書き出し・読み込み
+            document.getElementById('btnExport').addEventListener('click', () => {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+                const downloadAnchor = document.createElement('a');
+                downloadAnchor.setAttribute("href", dataStr);
+                downloadAnchor.setAttribute("download", "spirit_box_config.json");
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
+            });
+
+            document.getElementById('btnImport').addEventListener('click', () => {
+                document.getElementById('importFile').click();
+            });
+
+            document.getElementById('importFile').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    try {
+                        const imported = JSON.parse(evt.target.result);
+                        Object.assign(state, imported);
+                        updateFrequencyDisplay();
+                        alert('設定を正常に読み込みました。');
+                    } catch (err) {
+                        alert('設定ファイルの読み込みに失敗しました。');
+                    }
+                };
+                reader.readAsText(file);
+            });
+        });
+    </script>
+</body>
+</html>
